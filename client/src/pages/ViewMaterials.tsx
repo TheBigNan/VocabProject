@@ -24,16 +24,6 @@ import { ListForm, type ListFormValues } from "../components/ListForm";
 
 type Status = "loading" | "loaded" | "error" | "unauthorized";
 
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
-
 function PreviewView() {
   const [preview, setPreview] = useState<VocabList | null>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -428,9 +418,6 @@ function FullLibraryView() {
                               </span>
                             </>
                           )}
-                        </p>
-                        <p className="list-meta">
-                          Uploaded {formatDate(list.dateUploaded)}
                         </p>
                         <button
                           type="button"
