@@ -1,6 +1,5 @@
 import type {
   VocabList,
-  StatsSummary,
   Flashcard,
   UserProfile,
   FlashcardSet,
@@ -194,17 +193,6 @@ export async function setListPublished(
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || "Failed to update publish status.");
   }
-  return res.json();
-}
-
-// Admin only.
-export async function fetchStats(idToken: string): Promise<StatsSummary> {
-  const res = await fetch(`${API_URL}/api/stats`, {
-    headers: { Authorization: `Bearer ${idToken}` },
-  });
-  if (res.status === 401) throw new AuthError("Not authorized.");
-  if (res.status === 403) throw new ForbiddenError("Admins only.");
-  if (!res.ok) throw new Error("Failed to fetch stats.");
   return res.json();
 }
 

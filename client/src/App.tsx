@@ -8,7 +8,6 @@ import Login from "./pages/Login";
 import ViewMaterials from "./pages/ViewMaterials";
 import FlashcardSetViewer from "./pages/FlashcardSetViewer";
 import StudyTools from "./pages/StudyTools";
-import Stats from "./pages/Stats";
 import { recordVisit } from "./api";
 
 export default function App() {
@@ -31,7 +30,6 @@ export default function App() {
           <Route path="/materials/sets/:setId" element={<FlashcardSetViewer />} />
           <Route path="/lists" element={<Navigate to="/materials" replace />} />
           <Route path="/study" element={<StudyTools />} />
-          <Route path="/stats" element={<Stats />} />
         </Routes>
       </main>
       <Footer />

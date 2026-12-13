@@ -13,11 +13,6 @@ export interface VocabList {
   published: boolean;
 }
 
-export interface StatsSummary {
-  visits: number;
-  downloads: number;
-}
-
 // "definition": word front, definition back.
 // "picture": word front, picture back (imageUrl).
 // "picture-picture": picture front (frontImageUrl), picture back
