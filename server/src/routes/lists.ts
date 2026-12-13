@@ -1,7 +1,13 @@
 import { Router, type Request, type Response } from "express";
 import express from "express";
 import admin, { db } from "../firebase.js";
-import { requireAuth, requireAdmin, getUserRole } from "../middleware/auth.js";
+import {
+  requireAuth,
+  requireAdmin,
+  optionalAuth,
+  getRequestRole,
+  getUserRole,
+} from "../middleware/auth.js";
 import {
   deleteFile,
   getPdfUploadTarget,
@@ -13,11 +19,11 @@ import type { VocabList } from "../types.js";
 
 const router = Router();
 
-// GET /api/lists - the full library, newest first. Admins see every list,
-// including unpublished drafts; everyone else only sees published ones.
-router.get("/", requireAuth, async (req: Request, res: Response) => {
+// GET /api/lists - the full library, newest first. Open to everyone, no
+// login required. Admins (and only admins) also see unpublished drafts.
+router.get("/", optionalAuth, async (req: Request, res: Response) => {
   try {
-    const role = await getUserRole(req.user!.uid);
+    const role = await getRequestRole(req);
     const snapshot = await db
       .collection("lists")
       .orderBy("dateUploaded", "desc")
@@ -272,10 +278,10 @@ router.patch(
 );
 
 // GET /api/lists/:id/download - increments the download counter, then redirects to the PDF.
-// Public only for the preview list; every other list requires a valid login,
-// passed either as an Authorization header or a ?token= query param (the
-// latter so plain browser navigation/redirects work for opening PDFs). An
-// unpublished (draft) list additionally requires the caller to be an admin.
+// Open to everyone for a published list, no login required. A draft
+// (unpublished) list is only downloadable by an admin, proven via a token
+// passed as an Authorization header or a ?token= query param (the latter
+// so plain browser navigation/redirects work for opening PDFs).
 router.get("/:id/download", async (req: Request, res: Response) => {
   try {
     const docRef = db.collection("lists").doc(req.params.id);
@@ -286,7 +292,7 @@ router.get("/:id/download", async (req: Request, res: Response) => {
 
     const list = doc.data() as VocabList;
 
-    if (!list.isPreview) {
+    if (list.published === false) {
       const header = req.headers.authorization;
       const headerToken = header?.startsWith("Bearer ")
         ? header.slice(7)
@@ -310,11 +316,9 @@ router.get("/:id/download", async (req: Request, res: Response) => {
           .json({ error: "Your session has expired. Please log in again." });
       }
 
-      if (list.published === false) {
-        const role = await getUserRole(decoded.uid);
-        if (role !== "admin") {
-          return res.status(403).json({ error: "This list isn't available yet." });
-        }
+      const role = await getUserRole(decoded.uid);
+      if (role !== "admin") {
+        return res.status(403).json({ error: "This list isn't available yet." });
       }
     }
 

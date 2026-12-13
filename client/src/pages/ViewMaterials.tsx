@@ -10,7 +10,6 @@ import {
   downloadUrl,
   fetchFlashcardSets,
   fetchLists,
-  fetchPreview,
   ForbiddenError,
   setFlashcardSetPublished,
   setListPublished,
@@ -23,67 +22,6 @@ import { useAuth } from "../auth/AuthContext";
 import { ListForm, type ListFormValues } from "../components/ListForm";
 
 type Status = "loading" | "loaded" | "error" | "unauthorized";
-
-function PreviewView() {
-  const [preview, setPreview] = useState<VocabList | null>(null);
-  const [status, setStatus] = useState<Status>("loading");
-
-  useEffect(() => {
-    fetchPreview()
-      .then((data) => {
-        setPreview(data);
-        setStatus("loaded");
-      })
-      .catch(() => setStatus("error"));
-  }, []);
-
-  return (
-    <div className="page">
-      <h1>View Materials</h1>
-      <p className="page-intro">
-        Our full library of vocabulary lists and flashcard sets is free for
-        logged-in members. Here's a preview of what a list looks like:
-      </p>
-
-      {status === "loading" && <p>Loading preview...</p>}
-      {status === "error" && (
-        <p className="form-message form-error">
-          Couldn't load the preview right now. Please try again later.
-        </p>
-      )}
-      {status === "loaded" && !preview && (
-        <p>A sample list will be posted here soon.</p>
-      )}
-      {status === "loaded" && preview && (
-        <div className="list-grid">
-          <article className="list-card">
-            <h3>{preview.title}</h3>
-            <p className="list-meta">Genre: {preview.genre}</p>
-            <a
-              className="btn btn-secondary"
-              href={downloadUrl(preview.id)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              View Sample PDF
-            </a>
-          </article>
-        </div>
-      )}
-
-      <div className="preview-cta">
-        <h2>Log in to see the full library</h2>
-        <p>
-          Create a free account to access every vocabulary list and
-          flashcard set, organized by genre.
-        </p>
-        <Link to="/login" className="btn btn-primary">
-          Log In / Sign Up
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 function CreateSetForm({ onCreated }: { onCreated: (set: FlashcardSet) => void }) {
   const { user } = useAuth();
@@ -179,8 +117,8 @@ function CreateSetForm({ onCreated }: { onCreated: (set: FlashcardSet) => void }
   );
 }
 
-function FullLibraryView() {
-  const { user, role } = useAuth();
+export default function ViewMaterials() {
+  const { user, role, loading: authLoading } = useAuth();
   const isAdmin = role === "admin";
   const [lists, setLists] = useState<VocabList[]>([]);
   const [sets, setSets] = useState<FlashcardSet[]>([]);
@@ -190,10 +128,8 @@ function FullLibraryView() {
   const [activeCategory, setActiveCategory] = useState<string>(DEFAULT_CATEGORY);
 
   function loadAll() {
-    if (!user) return;
     setStatus("loading");
-    user
-      .getIdToken()
+    (user ? user.getIdToken() : Promise.resolve(undefined))
       .then((token) => Promise.all([fetchLists(token), fetchFlashcardSets(token)]))
       .then(([listData, setData]) => {
         setLists(listData);
@@ -206,8 +142,9 @@ function FullLibraryView() {
   }
 
   useEffect(() => {
+    if (authLoading) return;
     loadAll();
-  }, [user]);
+  }, [user, authLoading]);
 
   function groupByGenre(items: VocabList[]) {
     const map = new Map<string, VocabList[]>();
@@ -254,7 +191,10 @@ function FullLibraryView() {
   );
 
   async function handleDownload(id: string) {
-    if (!user) return;
+    if (!user) {
+      window.open(downloadUrl(id), "_blank", "noopener,noreferrer");
+      return;
+    }
     const token = await user.getIdToken();
     window.open(authenticatedDownloadUrl(id, token), "_blank", "noopener,noreferrer");
   }
@@ -332,6 +272,15 @@ function FullLibraryView() {
     } catch (err) {
       if (!(err instanceof ForbiddenError)) loadAll();
     }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="page">
+        <h1>View Materials</h1>
+        <p>Loading...</p>
+      </div>
+    );
   }
 
   return (
@@ -519,19 +468,4 @@ function FullLibraryView() {
       )}
     </div>
   );
-}
-
-export default function ViewMaterials() {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="page">
-        <h1>View Materials</h1>
-        <p>Loading...</p>
-      </div>
-    );
-  }
-
-  return user ? <FullLibraryView /> : <PreviewView />;
 }

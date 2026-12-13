@@ -12,25 +12,23 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5050";
 export class AuthError extends Error {}
 export class ForbiddenError extends Error {}
 
-// Requires a logged-in user's Firebase ID token — returns the full library.
-export async function fetchLists(idToken: string): Promise<VocabList[]> {
-  const res = await fetch(`${API_URL}/api/lists`, {
-    headers: { Authorization: `Bearer ${idToken}` },
-  });
+// Builds an Authorization header when an ID token is given, or no headers
+// at all for an anonymous request — used by the routes that are open to
+// everyone but still show an admin more (their own drafts) when logged in.
+function authHeaders(idToken?: string): HeadersInit {
+  return idToken ? { Authorization: `Bearer ${idToken}` } : {};
+}
+
+// Returns the full library of published lists; no login required. Pass a
+// logged-in admin's ID token to also see unpublished drafts.
+export async function fetchLists(idToken?: string): Promise<VocabList[]> {
+  const res = await fetch(`${API_URL}/api/lists`, { headers: authHeaders(idToken) });
   if (res.status === 401) throw new AuthError("Not authorized.");
   if (!res.ok) throw new Error("Failed to fetch lists.");
   return res.json();
 }
 
-// Public — the one list flagged as a preview, visible to logged-out users.
-export async function fetchPreview(): Promise<VocabList | null> {
-  const res = await fetch(`${API_URL}/api/lists/preview`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error("Failed to fetch preview.");
-  return res.json();
-}
-
-// Public download link — only works for the preview list.
+// Public download link — works for any published list, no login required.
 export function downloadUrl(id: string): string {
   return `${API_URL}/api/lists/${id}/download`;
 }
@@ -306,13 +304,12 @@ export async function submitQuizScore(
   return res.json();
 }
 
-// Premade flashcard sets — readable by any logged-in user (admins also see
-// unpublished drafts), writable by admins only (enforced server-side).
+// Premade flashcard sets — readable by everyone, no login required (admins
+// also see unpublished drafts), writable by admins only (enforced
+// server-side).
 
-export async function fetchFlashcardSets(idToken: string): Promise<FlashcardSet[]> {
-  const res = await fetch(`${API_URL}/api/flashcard-sets`, {
-    headers: { Authorization: `Bearer ${idToken}` },
-  });
+export async function fetchFlashcardSets(idToken?: string): Promise<FlashcardSet[]> {
+  const res = await fetch(`${API_URL}/api/flashcard-sets`, { headers: authHeaders(idToken) });
   if (res.status === 401) throw new AuthError("Not authorized.");
   if (!res.ok) throw new Error("Failed to fetch flashcard sets.");
   return res.json();
@@ -373,11 +370,11 @@ export async function deleteFlashcardSet(idToken: string, id: string): Promise<v
 }
 
 export async function fetchSetCards(
-  idToken: string,
+  idToken: string | undefined,
   setId: string
 ): Promise<SetFlashcard[]> {
   const res = await fetch(`${API_URL}/api/flashcard-sets/${setId}/cards`, {
-    headers: { Authorization: `Bearer ${idToken}` },
+    headers: authHeaders(idToken),
   });
   if (res.status === 401) throw new AuthError("Not authorized.");
   if (res.status === 403) throw new ForbiddenError("This set isn't available yet.");

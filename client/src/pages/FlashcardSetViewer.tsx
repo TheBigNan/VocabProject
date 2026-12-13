@@ -30,10 +30,10 @@ export default function FlashcardSetViewer() {
   const [publishing, setPublishing] = useState(false);
 
   async function refreshCards(focusId?: string) {
-    if (!user || !setId) return;
+    if (!setId) return;
     setStatus("loading");
     try {
-      const token = await user.getIdToken();
+      const token = user ? await user.getIdToken() : undefined;
       const [sets, data] = await Promise.all([
         fetchFlashcardSets(token),
         fetchSetCards(token, setId),
@@ -55,8 +55,9 @@ export default function FlashcardSetViewer() {
   }
 
   useEffect(() => {
+    if (authLoading) return;
     refreshCards();
-  }, [user, setId]);
+  }, [user, setId, authLoading]);
 
   async function handleFormSubmit(values: FlashcardFormValues) {
     if (!user || !setId) return;
@@ -109,21 +110,6 @@ export default function FlashcardSetViewer() {
       <div className="page">
         <h1>Flashcard Set</h1>
         <p>Loading...</p>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="page">
-        <h1>Flashcard Set</h1>
-        <p className="page-intro">Log in to study this flashcard set.</p>
-        <div className="preview-cta">
-          <h2>Log in to continue</h2>
-          <Link to="/login" className="btn btn-primary">
-            Log In / Sign Up
-          </Link>
-        </div>
       </div>
     );
   }

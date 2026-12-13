@@ -24,6 +24,32 @@ export async function requireAuth(
   }
 }
 
+// Like requireAuth, but for routes that are open to the public — lists and
+// flashcard sets no longer require a login to view. If a token is present
+// and valid, req.user is set (so the route can still show an admin their
+// drafts); otherwise the request just proceeds as an anonymous visitor
+// rather than being rejected. An expired/invalid token is treated the same
+// as no token at all, since the route isn't gated on being logged in.
+export async function optionalAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const header = req.headers.authorization;
+  const token = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+
+  if (!token) {
+    return next();
+  }
+
+  try {
+    req.user = await admin.auth().verifyIdToken(token);
+  } catch {
+    // Ignored — fall through as anonymous.
+  }
+  next();
+}
+
 // Looks up a user's role in Firestore (users/{uid}.role) rather than
 // trusting anything from the client, since admin status is set by hand in
 // the database, not chosen by the user. Defaults to "member" if no profile
@@ -32,6 +58,14 @@ export async function getUserRole(uid: string): Promise<UserRole> {
   const doc = await db.collection("users").doc(uid).get();
   const role = doc.exists ? doc.data()?.role : "member";
   return role === "admin" ? "admin" : "member";
+}
+
+// Same as getUserRole, but for a request that may be anonymous (went
+// through optionalAuth rather than requireAuth) — an anonymous visitor is
+// always treated as a non-admin "member".
+export async function getRequestRole(req: Request): Promise<UserRole> {
+  if (!req.user) return "member";
+  return getUserRole(req.user.uid);
 }
 
 // Must run after requireAuth.

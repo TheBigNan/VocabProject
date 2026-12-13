@@ -1,6 +1,11 @@
 import { Router, type Request, type Response } from "express";
 import admin, { db } from "../firebase.js";
-import { requireAuth, requireAdmin, getUserRole } from "../middleware/auth.js";
+import {
+  requireAuth,
+  requireAdmin,
+  optionalAuth,
+  getRequestRole,
+} from "../middleware/auth.js";
 import {
   cardImageUpload,
   buildNewCard,
@@ -22,12 +27,12 @@ async function findCardOrFail(setId: string, cardId: string) {
   return { docRef, data: doc.data() as SetFlashcard };
 }
 
-// GET /api/flashcard-sets - premade sets. Admins see every set, including
-// unpublished drafts they're still building; everyone else only sees
-// published ones.
-router.get("/", requireAuth, async (req: Request, res: Response) => {
+// GET /api/flashcard-sets - premade sets. Open to everyone, no login
+// required. Admins (and only admins) also see unpublished drafts they're
+// still building.
+router.get("/", optionalAuth, async (req: Request, res: Response) => {
   try {
-    const role = await getUserRole(req.user!.uid);
+    const role = await getRequestRole(req);
     const snapshot = await db
       .collection("flashcardSets")
       .orderBy("createdAt", "desc")
@@ -140,10 +145,10 @@ router.delete("/:id", requireAuth, requireAdmin, async (req: Request, res: Respo
   }
 });
 
-// GET /api/flashcard-sets/:id/cards - cards in a set. Any logged-in user
-// may read a published set's cards; unpublished (draft) sets are only
-// readable by admins, so members never see a set that isn't ready yet.
-router.get("/:id/cards", requireAuth, async (req: Request, res: Response) => {
+// GET /api/flashcard-sets/:id/cards - cards in a set. Open to everyone for
+// a published set, no login required; unpublished (draft) sets are only
+// readable by admins, so nobody else sees a set that isn't ready yet.
+router.get("/:id/cards", optionalAuth, async (req: Request, res: Response) => {
   try {
     const setDoc = await db.collection("flashcardSets").doc(req.params.id).get();
     if (!setDoc.exists) {
@@ -152,7 +157,7 @@ router.get("/:id/cards", requireAuth, async (req: Request, res: Response) => {
     const set = setDoc.data() as FlashcardSet;
 
     if (set.published === false) {
-      const role = await getUserRole(req.user!.uid);
+      const role = await getRequestRole(req);
       if (role !== "admin") {
         return res.status(403).json({ error: "This set isn't available yet." });
       }
